@@ -1,0 +1,44 @@
+@host = http://localhost:5080
+
+### 0. Baseline — no cache: ALWAYS ~500 ms
+GET {{host}}/db/products/1
+
+### 1a. IMemoryCache — first call: MISS (~500 ms)
+GET {{host}}/memory/products/1
+
+### 1b. IMemoryCache — repeat: HIT (instant, DB untouched)
+GET {{host}}/memory/products/1
+
+### 2a. IDistributedCache (Redis) — first call: MISS
+GET {{host}}/distributed/products/2
+
+### 2b. Repeat: HIT from Redis (~1-2 ms — note: slower than memory, faster than DB)
+### Bonus: restart the app and run this again — STILL a hit (Redis survives restarts)
+GET {{host}}/distributed/products/2
+
+### 3a. HybridCache — first call: MISS, populates L1 + L2
+GET {{host}}/hybrid/products/3
+
+### 3b. Repeat: HIT from L1 memory (fastest path)
+GET {{host}}/hybrid/products/3
+
+### 4. Invalidation — update DB + evict every cache layer
+POST {{host}}/products/3/rename?newName=Renamed%20Product
+
+### 4b. Read again — MISS (fresh data reloaded, new Version number)
+GET {{host}}/hybrid/products/3
+
+### 5a. STAMPEDE with IMemoryCache — 20 parallel misses => many DB queries
+GET {{host}}/stampede/memory
+
+### 5b. STAMPEDE with HybridCache — 20 parallel misses => exactly 1 DB query
+GET {{host}}/stampede/hybrid
+
+### 6. Output caching — run twice within 15 s: generatedAtUtc is frozen
+GET {{host}}/outputcache/products/1
+
+### Stats — total DB queries so far
+GET {{host}}/stats
+
+### Reset the counter between demo sections
+POST {{host}}/stats/reset
